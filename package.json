@@ -1,7 +1,7 @@
 {
   "name": "control-downloader",
   "productName": "Control Downloader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Video, ses ve playlist indirici + dönüştürücü (1000+ site).",
   "main": "src/main/main.js",
   "author": "Control",
@@ -11,12 +11,14 @@
   "scripts": {
     "start": "electron .",
     "icon": "electron scripts/make-icon.js",
-    "dist": "electron-builder --win",
+    "dist": "electron-builder --win --publish never",
+    "release": "node scripts/release.js",
     "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux",
     "pack": "electron-builder --win --dir"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0"
   },
@@ -61,6 +63,14 @@
       "shortcutName": "Control Downloader",
       "artifactName": "Control-Downloader-Kurulum-${version}.${ext}"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "controltools",
+        "repo": "control-downloader",
+        "releaseType": "release"
+      }
+    ],
     "portable": {
       "artifactName": "Control-Downloader-${version}-tasinabilir.${ext}"
     },

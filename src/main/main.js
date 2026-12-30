@@ -9,6 +9,7 @@ const bins = require('./binaries');
 const { DownloadManager } = require('./downloader');
 const { ConvertManager } = require('./converter');
 const { Vault } = require('./vault');
+const { AppUpdater } = require('./updater');
 const { uniquePath, ensureDir } = require('./utils');
 
 const APP_NAME = 'Control Downloader';
@@ -30,6 +31,7 @@ let settings;
 let dl;
 let conv;
 let vault;
+let updater;
 let binState = { status: 'pending', step: null, progress: 0, error: null, ytdlp: null };
 let clipTimer = null;
 let lastClip = '';
@@ -211,6 +213,7 @@ function registerIpc() {
     downloads: dl.list(),
     conversions: conv.list(),
     bin: binState,
+    update: updater.state,
     vault: vault.status(),
     theme: resolvedTheme(),
     platform: process.platform,
@@ -235,6 +238,9 @@ function registerIpc() {
     send('bin:status', binState);
     return r;
   });
+
+  h('update:check', () => updater.check());
+  h('update:install', () => updater.install());
 
   h('dl:analyze', (url) => dl.analyze(url));
   h('dl:add', (entries, opts) => dl.add(entries, opts));
@@ -340,6 +346,12 @@ app.whenReady().then(() => {
   conv.on('removed', (id) => send('conv:removed', id));
   conv.on('finished', (it) => notify(tr('conv'), path.basename(it.output || it.name), () => send('nav', 'converter')));
 
+  updater = new AppUpdater({
+    isAuto: () => settings.data.autoUpdate,
+    isBusy: () => dl.overallProgress() >= 0 || conv.list().some((it) => ['queued', 'converting'].includes(it.status))
+  });
+  updater.on('status', (s) => send('update:status', s));
+
   nativeTheme.on('updated', () => {
     if (settings.data.theme === 'system') applyTheme();
   });
@@ -349,6 +361,7 @@ app.whenReady().then(() => {
   createWindow();
   setupClipboardWatch();
   prepareBinaries();
+  updater.start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -67,6 +67,7 @@ function defaultSettings() {
     proxy: '',
     notifications: true,
     clipboardWatch: false,
+    autoUpdate: true,
     vault: null
   };
 }

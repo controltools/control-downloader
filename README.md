@@ -16,6 +16,15 @@ YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud, Twitch ve 1000+ site
 Program imzasız olduğu için Windows ilk açılışta uyarabilir: **Ek bilgi → Yine de çalıştır**.
 İlk açılışta indirme motoru (yt-dlp) kendi resmî sayfasından iner (~25 MB). Siteler değiştikçe **Ayarlar → İndirme motoru → Güncelle** ile yenilenir.
 
+### Güncellemeler
+
+Kurulu sürüm açılışta ve 6 saatte bir bu sayfada yeni sürüm var mı diye bakar, varsa arka planda indirir. Hazır olunca sol altta bir düğme çıkar; basınca program kapanıp yeni sürümle açılır. Basmazsan programı kapattığında kurulur. İndirme ya da dönüştürme sürerken kurulmaz. Ayarların, geçmişin ve gizli klasörün yerinde kalır.
+
+- Kapatmak için: **Ayarlar → Genel → Kendini güncelle**
+- Hemen bakmak için: **Ayarlar → Hakkında → Denetle**
+- Taşınabilir sürüm kendini değiştiremez; yeni sürüm çıkınca haber verir ve indirme sayfasını açar.
+- 1.0.0'da bu özellik yoktu: 1.1.0'ı bir kez elle kurman gerekir.
+
 ## Özellikler
 
 | Bölüm | Neler var |
@@ -47,7 +56,7 @@ $env:CD_USER_DATA = "$PWD\test-data"; npm start
 npm run dist
 ```
 
-`dist/` klasöründe kurulum sihirbazı ve kurulumsuz sürüm oluşur.
+`dist/` klasöründe kurulum sihirbazı ve kurulumsuz sürüm oluşur. Yeni sürüm yayımlamak için: `npm version minor`, sonra `npm run release`.
 
 İkonu değiştirmek için `scripts/make-icon.js` içindeki SVG'yi düzenleyip `npm run icon` çalıştır.
 
@@ -59,6 +68,7 @@ src/main/downloader.js  indirme kuyruğu (yt-dlp), ilerleme ayrıştırma, durak
 src/main/converter.js   FFmpeg dönüştürücü ve ön ayarlar
 src/main/vault.js       şifreyle açılan gizli klasör
 src/main/binaries.js    yt-dlp indirme/güncelleme, ffmpeg yolları
+src/main/updater.js     uygulamanın kendini güncellemesi
 src/main/store.js       ayarlar ve geçmiş (JSON)
 src/renderer/           arayüz (HTML/CSS/JS, TR + EN)
 ```

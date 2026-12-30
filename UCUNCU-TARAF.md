@@ -10,6 +10,7 @@ ilk açılışta indirdiği aşağıdaki parçalar kendi lisanslarıyla dağıt�
 | ffmpeg-static 5.3.0 | FFmpeg'i getiren npm paketi | GPL-3.0-or-later | https://github.com/eugeneware/ffmpeg-static |
 | ffprobe-static 3.1.0 | FFprobe'u getiren npm paketi | MIT | https://github.com/joshwnj/ffprobe-static |
 | yt-dlp | İndirme motoru; ilk açılışta resmî sürüm sayfasından iner, kurulum dosyasında yoktur | Unlicense (hazır exe: GPL-3.0-or-later) | https://github.com/yt-dlp/yt-dlp |
+| electron-updater 6 | Uygulamanın kendini güncellemesi | MIT | https://github.com/electron-userland/electron-builder |
 | Electron 45 (Chromium, Node.js) | Uygulama penceresi | MIT ve diğerleri | https://github.com/electron/electron |
 
 GPL-3.0 metni kurulu programda `resources\app.asar.unpacked\node_modules\ffmpeg-static\ffmpeg.exe.LICENSE` dosyasında,

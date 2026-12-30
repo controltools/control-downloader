@@ -53,6 +53,7 @@ const state = {
   settings: {},
   theme: 'dark',
   bin: { status: 'pending' },
+  update: { status: 'idle' },
   vault: { hasPassword: false, unlocked: false },
   downloads: new Map(),
   placeholders: new Map(),
@@ -322,6 +323,45 @@ function renderEngine() {
     card.append(h('div', { class: 'ver', text: b.error || '' }));
     card.append(h('button', { class: 'btn secondary sm', onclick: () => api.invoke('bin:retry') }, ic('retry', 15), t('bin.retry')));
   }
+}
+
+// ===================================================================== uygulama güncellemesi
+function renderUpdate() {
+  const u = state.update;
+  const card = $('#updateCard');
+  const show = u.status === 'ready' || u.status === 'available';
+  card.hidden = !show;
+  if (!show) return;
+  const title = t(u.status === 'ready' ? 'upd.ready' : 'upd.available', { v: u.version });
+  card.title = title;
+  card.replaceChildren(ic(u.status === 'ready' ? 'sparkle' : 'external', 16),
+    h('span', { class: 'txt' }, h('b', { text: title }), h('small', { text: t(u.status === 'ready' ? 'upd.restart' : 'upd.openPage') })));
+}
+
+async function applyUpdate() {
+  const u = state.update;
+  if (u.status === 'available') return api.invoke('shell:external', u.page);
+  if ((await api.invoke('update:install')) === 'BUSY') toast(t('upd.busy'), 'warn');
+}
+
+function updateRow() {
+  const u = state.update;
+  const text = {
+    checking: t('upd.checking'),
+    latest: t('upd.latest'),
+    downloading: t('upd.downloading', { v: u.version, p: u.percent }),
+    ready: t('upd.ready', { v: u.version }),
+    available: t('upd.available', { v: u.version }),
+    error: t('upd.error'),
+    off: t('upd.off')
+  }[u.status];
+  const go = u.status === 'ready' || u.status === 'available';
+  const btn = go
+    ? h('button', { class: 'btn primary sm', onclick: applyUpdate }, ic(u.status === 'ready' ? 'sparkle' : 'external', 15), t(u.status === 'ready' ? 'upd.restart' : 'upd.openPage'))
+    : h('button', { class: 'btn secondary sm', disabled: ['checking', 'downloading', 'off'].includes(u.status), onclick: () => api.invoke('update:check') }, ic('retry', 15), t('upd.check'));
+  return h('div', { class: 'set-row', id: 'updateRow' },
+    h('div', { class: 'lbl' }, h('div', { text: t('upd.title') }), text ? h('small', { text }) : null),
+    h('div', { class: 'ctl' }, btn));
 }
 
 // ===================================================================== format seçici
@@ -1290,7 +1330,8 @@ const SETTINGS_SCHEMA = [
       { key: 'language', type: 'select', options: [['tr', 'Türkçe'], ['en', 'English']] },
       { key: 'theme', type: 'select', options: [['dark', 'set.themeDark'], ['light', 'set.themeLight'], ['system', 'set.themeSystem']] },
       { key: 'notifications', type: 'switch' },
-      { key: 'clipboardWatch', type: 'switch' }
+      { key: 'clipboardWatch', type: 'switch' },
+      { key: 'autoUpdate', type: 'switch' }
     ]
   },
   {
@@ -1392,7 +1433,8 @@ function renderSettings() {
 
   sections.push(h('div', { class: 'set-section' }, h('h3', { text: t('set.about') }),
     h('div', { class: 'set-row' }, h('div', { class: 'lbl' }, h('div', { text: 'Control Downloader' }), h('small', { text: `${t('set.version')} ${state.version}` })),
-      h('div', { class: 'ctl' }, h('span', { class: 'status-pill', text: `Electron ${state.versions?.electron || ''}` })))));
+      h('div', { class: 'ctl' }, h('span', { class: 'status-pill', text: `Electron ${state.versions?.electron || ''}` }))),
+    updateRow()));
 
   root.replaceChildren(...sections);
 }
@@ -1400,6 +1442,7 @@ function renderSettings() {
 function relocalize() {
   applyI18n();
   renderEngine();
+  renderUpdate();
   renderFormatChips();
   buildConverterControls();
   buildBrowserHome();
@@ -1413,6 +1456,7 @@ function relocalize() {
 
 // ===================================================================== olaylar
 function bindEvents() {
+  $('#updateCard').addEventListener('click', applyUpdate);
   $$('.nav-item').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.page)));
   $$('[data-dltab]').forEach((b) => b.addEventListener('click', () => setDlTab(b.dataset.dltab)));
 
@@ -1604,6 +1648,11 @@ function bindIpc() {
     renderEngine();
     if (state.page === 'settings') renderSettings();
   });
+  api.on('update:status', (u) => {
+    state.update = u;
+    renderUpdate();
+    $('#updateRow')?.replaceWith(updateRow());
+  });
   api.on('theme', setTheme);
   api.on('nav', (page) => showPage(page));
   api.on('toast', (p) => toast(t(`toast.${p.key}`, { arg: p.arg }), p.kind || 'info'));
@@ -1623,6 +1672,7 @@ async function init() {
   const data = await api.invoke('app:init');
   state.settings = data.settings;
   state.bin = data.bin;
+  state.update = data.update;
   state.vault = data.vault;
   state.platform = data.platform;
   state.version = data.version;
@@ -1635,6 +1685,7 @@ async function init() {
   hydrateIcons();
   applyI18n();
   renderEngine();
+  renderUpdate();
   renderFormatChips();
   buildConverterControls();
   buildBrowserHome();

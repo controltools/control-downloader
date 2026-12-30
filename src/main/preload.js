@@ -1,9 +1,9 @@
 'use strict';
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const INVOKE_RE = /^(app|settings|bin|dl|conv|vault|shell|dialog|clipboard):[\w]+$/;
+const INVOKE_RE = /^(app|settings|bin|dl|conv|vault|shell|dialog|clipboard|update):[\w]+$/;
 const EVENTS = new Set([
-  'dl:update', 'dl:removed', 'dl:removedMany', 'conv:update', 'conv:removed', 'bin:status', 'theme', 'toast', 'nav', 'clipboard:url'
+  'dl:update', 'dl:removed', 'dl:removedMany', 'conv:update', 'conv:removed', 'bin:status', 'update:status', 'theme', 'toast', 'nav', 'clipboard:url'
 ]);
 
 contextBridge.exposeInMainWorld('api', {
