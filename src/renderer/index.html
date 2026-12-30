@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Control Downloader</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Başlık çubuğu (sürüklenebilir) -->
+  <header class="titlebar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26">
+          <defs>
+            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#7c6cff"/>
+              <stop offset="1" stop-color="#d946ef"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg)"/>
+          <path d="M16 8v11" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="m11 14.5 5 5 5-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M10 24h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">Control <b>Downloader</b></span>
+    </div>
+    <div class="titlebar-status" id="titleStatus"></div>
+  </header>
+
+  <div class="app">
+    <!-- Kenar çubuğu -->
+    <nav class="sidebar">
+      <button class="nav-item active" data-page="downloads"><i class="ic" data-icon="download"></i><span data-i18n="nav.downloads"></span><em class="badge" id="badgeDl" hidden></em></button>
+      <button class="nav-item" data-page="converter"><i class="ic" data-icon="convert"></i><span data-i18n="nav.converter"></span><em class="badge" id="badgeConv" hidden></em></button>
+      <button class="nav-item" data-page="browser"><i class="ic" data-icon="globe"></i><span data-i18n="nav.browser"></span></button>
+      <button class="nav-item" data-page="vault"><i class="ic" data-icon="lock"></i><span data-i18n="nav.vault"></span></button>
+      <div class="spacer"></div>
+      <div class="engine-card" id="engineCard"></div>
+      <button class="nav-item" data-page="settings"><i class="ic" data-icon="settings"></i><span data-i18n="nav.settings"></span></button>
+    </nav>
+
+    <main class="main">
+      <!-- ============ İNDİRİCİ ============ -->
+      <section class="page active" id="page-downloads">
+        <div class="page-head">
+          <div>
+            <h1 data-i18n="dl.title"></h1>
+            <p class="sub" data-i18n="dl.subtitle"></p>
+          </div>
+        </div>
+
+        <div class="url-card">
+          <div class="url-row">
+            <label class="url-input">
+              <i class="ic" data-icon="link"></i>
+              <input id="urlInput" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="dl.placeholder">
+              <button class="icon-btn ghost xs" id="urlClear" hidden><i class="ic" data-icon="x"></i></button>
+            </label>
+            <button class="btn secondary" id="btnPaste"><i class="ic" data-icon="paste"></i><span data-i18n="dl.paste"></span></button>
+            <button class="btn primary" id="btnDownload"><i class="ic" data-icon="download"></i><span data-i18n="dl.download"></span></button>
+          </div>
+          <div class="options-row">
+            <span class="opt-label" data-i18n="dl.convertTo"></span>
+            <button class="format-chip" id="formatChip"></button>
+            <span class="vsep"></span>
+            <button class="toggle-chip" id="optCut"><i class="ic" data-icon="scissors"></i><span data-i18n="dl.cut"></span></button>
+            <button class="toggle-chip" id="optSubs"><i class="ic" data-icon="cc"></i><span data-i18n="dl.subs"></span></button>
+            <button class="toggle-chip" id="optPrivate"><i class="ic" data-icon="lock"></i><span data-i18n="dl.private"></span></button>
+          </div>
+          <div class="cut-row" id="cutRow" hidden>
+            <label class="mini-field"><span data-i18n="dl.start"></span><input id="cutStart" placeholder="0:00" spellcheck="false"></label>
+            <label class="mini-field"><span data-i18n="dl.end"></span><input id="cutEnd" placeholder="1:30" spellcheck="false"></label>
+            <span class="hint" data-i18n="dl.cutHint"></span>
+          </div>
+        </div>
+
+        <div class="list-head">
+          <div class="tabs">
+            <button class="tab active" data-dltab="active"><span data-i18n="dl.tabActive"></span><em id="cntActive">0</em></button>
+            <button class="tab" data-dltab="done"><span data-i18n="dl.tabDone"></span><em id="cntDone">0</em></button>
+          </div>
+          <div class="list-tools" id="toolsActive">
+            <button class="btn ghost sm" id="btnPauseAll"><i class="ic" data-icon="pause"></i><span data-i18n="dl.pauseAll"></span></button>
+            <button class="btn ghost sm" id="btnResumeAll"><i class="ic" data-icon="play"></i><span data-i18n="dl.resumeAll"></span></button>
+            <button class="btn ghost sm" id="btnClearActive"><i class="ic" data-icon="trash"></i><span data-i18n="dl.clearActive"></span><i class="ic" data-icon="chevron" data-size="14"></i></button>
+          </div>
+          <div class="list-tools" id="toolsDone" hidden>
+            <label class="search"><i class="ic" data-icon="search"></i><input id="dlSearch" data-i18n-placeholder="dl.search" spellcheck="false"></label>
+            <button class="btn ghost sm" id="btnOpenFolder"><i class="ic" data-icon="folder"></i><span data-i18n="dl.openFolder"></span></button>
+            <button class="btn ghost sm" id="btnClearDone"><i class="ic" data-icon="trash"></i><span data-i18n="dl.clear"></span></button>
+          </div>
+        </div>
+
+        <div class="list-wrap">
+          <div class="list" id="dlList"></div>
+          <div class="empty" id="dlEmpty" hidden>
+            <div class="empty-hero">
+              <div class="hero-icon"><i class="ic" data-icon="download" data-size="34"></i></div>
+              <h2 data-i18n="dl.emptyTitle"></h2>
+              <ol class="steps">
+                <li><b>1</b><span data-i18n="dl.step1"></span></li>
+                <li><b>2</b><span data-i18n="dl.step2"></span></li>
+                <li><b>3</b><span data-i18n="dl.step3"></span></li>
+              </ol>
+              <p class="tip" data-i18n="dl.tip"></p>
+              <div class="sites">
+                <span class="sites-title" data-i18n="dl.sitesTitle"></span>
+                <div class="site-chips" id="siteChips"></div>
+              </div>
+            </div>
+          </div>
+          <div class="empty small" id="dlDoneEmpty" hidden><p></p></div>
+        </div>
+      </section>
+
+      <!-- ============ DÖNÜŞTÜRÜCÜ ============ -->
+      <section class="page" id="page-converter">
+        <div class="page-head">
+          <div>
+            <h1 data-i18n="conv.title"></h1>
+            <p class="sub" data-i18n="conv.subtitle"></p>
+          </div>
+        </div>
+        <div class="card conv-settings">
+          <label class="field"><span data-i18n="conv.format"></span><select id="convPreset"></select></label>
+          <label class="field"><span data-i18n="conv.resolution"></span><select id="convHeight"></select></label>
+          <label class="field"><span data-i18n="conv.bitrate"></span><select id="convBitrate"></select></label>
+          <label class="field narrow"><span data-i18n="conv.cutStart"></span><input id="convStart" placeholder="0:00" spellcheck="false"></label>
+          <label class="field narrow"><span data-i18n="conv.cutEnd"></span><input id="convEnd" placeholder="—" spellcheck="false"></label>
+          <div class="field grow">
+            <span data-i18n="conv.outDir"></span>
+            <div class="path-row">
+              <div class="path-box" id="convDir"></div>
+              <button class="btn ghost sm" id="convDirBtn" data-i18n="conv.change"></button>
+              <button class="icon-btn ghost sm" id="convDirReset" hidden><i class="ic" data-icon="x"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <i class="ic" data-icon="upload" data-size="28"></i>
+          <span data-i18n="conv.drop"></span>
+          <span class="muted" data-i18n="conv.or"></span>
+          <button class="btn secondary sm" id="convAdd"><i class="ic" data-icon="plus"></i><span data-i18n="conv.addFiles"></span></button>
+        </div>
+        <div class="list-head">
+          <div class="tabs static"><span class="tab active"><span data-i18n="conv.files"></span><em id="cntConv">0</em></span></div>
+          <div class="list-tools">
+            <button class="btn ghost sm" id="convClear"><i class="ic" data-icon="trash"></i><span data-i18n="conv.clear"></span></button>
+            <button class="btn primary sm" id="convAll"><i class="ic" data-icon="convert"></i><span data-i18n="conv.convertAll"></span></button>
+          </div>
+        </div>
+        <div class="list-wrap">
+          <div class="list" id="convList"></div>
+          <div class="empty small" id="convEmpty"><p data-i18n="conv.empty"></p></div>
+        </div>
+      </section>
+
+      <!-- ============ TARAYICI ============ -->
+      <section class="page page-browser" id="page-browser">
+        <div class="browser-bar">
+          <button class="icon-btn" id="bwBack" disabled><i class="ic" data-icon="back"></i></button>
+          <button class="icon-btn" id="bwForward" disabled><i class="ic" data-icon="forward"></i></button>
+          <button class="icon-btn" id="bwReload"><i class="ic" data-icon="reload"></i></button>
+          <button class="icon-btn" id="bwHomeBtn"><i class="ic" data-icon="home"></i></button>
+          <label class="address">
+            <i class="ic" data-icon="globe" id="bwAddrIcon"></i>
+            <input id="bwAddress" spellcheck="false" autocomplete="off" data-i18n-placeholder="bw.placeholder">
+            <span class="loading-bar" id="bwLoading" hidden></span>
+          </label>
+          <button class="format-chip sm" id="bwFormatChip"></button>
+          <button class="btn primary" id="bwDownload"><i class="ic" data-icon="download"></i><span data-i18n="bw.download"></span></button>
+        </div>
+        <div class="browser-body">
+          <webview id="webview" partition="persist:browser" src="about:blank"></webview>
+          <div class="browser-home" id="bwHome">
+            <div class="bw-hero">
+              <div class="hero-icon"><i class="ic" data-icon="globe" data-size="34"></i></div>
+              <h2 data-i18n="bw.homeTitle"></h2>
+              <p class="sub" data-i18n="bw.homeSub"></p>
+            </div>
+            <div class="site-grid" id="siteGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ GİZLİ KLASÖR ============ -->
+      <section class="page" id="page-vault">
+        <div class="page-head">
+          <div>
+            <h1 data-i18n="vault.title"></h1>
+            <p class="sub" data-i18n="vault.subtitle"></p>
+          </div>
+          <div class="head-actions" id="vaultActions" hidden>
+            <button class="btn ghost sm" id="vaultChangePw"><i class="ic" data-icon="key"></i><span data-i18n="vault.changePw"></span></button>
+            <button class="btn secondary sm" id="vaultAdd"><i class="ic" data-icon="plus"></i><span data-i18n="vault.add"></span></button>
+            <button class="btn primary sm" id="vaultLock"><i class="ic" data-icon="lock"></i><span data-i18n="vault.lock"></span></button>
+          </div>
+        </div>
+        <div id="vaultBody"></div>
+      </section>
+
+      <!-- ============ AYARLAR ============ -->
+      <section class="page" id="page-settings">
+        <div class="page-head">
+          <div>
+            <h1 data-i18n="set.title"></h1>
+            <p class="sub" data-i18n="set.subtitle"></p>
+          </div>
+        </div>
+        <div class="settings" id="settingsBody"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="popover" id="fmtPopover" hidden></div>
+  <div class="menu" id="ctxMenu" hidden></div>
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn ghost sm" id="modalClose"><i class="ic" data-icon="x"></i></button></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="i18n.js"></script>
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+# Control Downloader
+
+YouTube, TikTok, Instagram, Facebook, X, Vimeo, SoundCloud, Twitch ve 1000+ siteden **video, ses ve playlist indiren**, ayrıca dosyaları **dönüştüren** bir Windows masaüstü uygulaması (Electron). Motor olarak [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve FFmpeg kullanır.
+
+> Yalnızca indirme hakkına sahip olduğun içerikleri indir: kendi videoların, serbest lisanslı ya da izin alınmış içerikler. Sitelerin kullanım koşulları geçerlidir. DRM korumalı servisler (Netflix, Spotify, Apple Music vb.) desteklenmez.
+
+![Control Downloader penceresi](resimler/ekran.png)
+
+## Kurulum
+
+[Sürümler sayfasından](https://github.com/controltools/control-downloader/releases) birini indir:
+
+- `Control-Downloader-Kurulum-x.y.z.exe`: kurulum sihirbazı, masaüstüne kısayol ekler
+- `Control-Downloader-x.y.z-tasinabilir.exe`: kurulumsuz, tek dosya
+
+Program imzasız olduğu için Windows ilk açılışta uyarabilir: **Ek bilgi → Yine de çalıştır**.
+İlk açılışta indirme motoru (yt-dlp) kendi resmî sayfasından iner (~25 MB). Siteler değiştikçe **Ayarlar → İndirme motoru → Güncelle** ile yenilenir.
+
+## Özellikler
+
+| Bölüm | Neler var |
+|---|---|
+| **İndirici** | Link yapıştır (veya Ctrl+V) → indirme başlar. Video: MP4, MKV, WEBM, MOV, AVI; 8K, 4K, 2K, 1080p, 720p, 480p, 360p, 240p. Ses: MP3, M4A, AAC, WAV, FLAC, OGG, OPUS; 64–320 kbps. Playlist, kanal ve arama sonuçlarından seçerek toplu indirme. Kesme (başlangıç/bitiş), altyazı gömme, kapak resmi + başlık/sanatçı bilgisi gömme. Duraklat / sürdür (kaldığı yerden) / iptal / tekrar dene, aynı anda birden fazla indirme, paralel parça ile hızlandırma, hız sınırı. |
+| **Dönüştürücü** | Bilgisayardaki dosyaları sürükle-bırak: MP4 (H.264), MP4/MKV (HEVC), MKV, MOV, WEBM, AVI, WMV, FLV, 3GP, GIF; iPhone, iPad, Android ön ayarları; MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AIFF. Çözünürlük düşürme, ses kalitesi, kesme. |
+| **Tarayıcı** | Dahili tarayıcıda siteleri gez, video sayfasında "Bu videoyu indir"e bas. Oturumlar hatırlanır. |
+| **Gizli Klasör** | Şifreyle korunan klasör: "Gizli" seçeneğiyle doğrudan buraya indir veya indirilenlerden taşı. (Koruma uygulama içindir, dosyalar şifrelenmez.) |
+| **Ayarlar** | Türkçe/English, koyu/açık/sistem teması, bildirimler, pano takibi, indirme klasörü, tarayıcı çerezleri (yaş kısıtlamalı/üyelere özel videolar), proxy, yt-dlp güncelleme. |
+
+## Çalıştırma (geliştirme)
+
+```powershell
+npm install
+npm start
+```
+
+İlk açılışta yt-dlp resmi GitHub sürümünden otomatik indirilir (~25 MB) ve FFmpeg kullanıcı klasörüne kopyalanır. Siteler değiştikçe **Ayarlar → İndirme motoru → Güncelle** ile yt-dlp güncellenir.
+
+Ayrı bir test profiliyle açmak için:
+
+```powershell
+$env:CD_USER_DATA = "$PWD\test-data"; npm start
+```
+
+## Kurulum dosyası oluşturma
+
+```powershell
+npm run dist
+```
+
+`dist/` klasöründe kurulum sihirbazı ve kurulumsuz sürüm oluşur.
+
+İkonu değiştirmek için `scripts/make-icon.js` içindeki SVG'yi düzenleyip `npm run icon` çalıştır.
+
+## Dosya yapısı
+
+```
+src/main/main.js        pencere, IPC, bildirimler, dahili tarayıcı oturumu
+src/main/downloader.js  indirme kuyruğu (yt-dlp), ilerleme ayrıştırma, duraklat/sürdür
+src/main/converter.js   FFmpeg dönüştürücü ve ön ayarlar
+src/main/vault.js       şifreyle açılan gizli klasör
+src/main/binaries.js    yt-dlp indirme/güncelleme, ffmpeg yolları
+src/main/store.js       ayarlar ve geçmiş (JSON)
+src/renderer/           arayüz (HTML/CSS/JS, TR + EN)
+```
+
+Veriler `%APPDATA%\Control Downloader` altında tutulur (ayarlar, geçmiş, `bin/`, `vault/`).
+
+## Lisans
+
+Kodun lisansı [MIT](LICENSE). Birlikte gelen FFmpeg ve öbür parçaların lisansları: [UCUNCU-TARAF.md](UCUNCU-TARAF.md).

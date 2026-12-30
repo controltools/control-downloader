@@ -1,0 +1,5 @@
+node_modules/
+dist/
+test-data/
+# Telifli kapak resimleri görünüyor, yayımlanmaz
+build/screenshot.png
