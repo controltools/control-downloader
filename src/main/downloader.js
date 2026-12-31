@@ -5,7 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const bins = require('./binaries');
-const { uid, killTree, lineReader, num, parseTime, safeName, ensureDir } = require('./utils');
+const { WORK_PREFIX, uid, killTree, lineReader, num, parseTime, safeName, ensureDir, uniquePath, moveFile } = require('./utils');
 
 const isWin = process.platform === 'win32';
 
@@ -73,6 +73,7 @@ class DownloadManager extends EventEmitter {
       return it;
     });
     this.items = this.items.filter((it) => !(it.private && it.status === 'done'));
+    this.items.forEach((it) => it.workDir || this._adoptLegacy(it));
     this._persist();
   }
 
@@ -227,8 +228,9 @@ class DownloadManager extends EventEmitter {
     const sub = opts.playlistTitle && this.s.playlistSubfolder ? safeName(opts.playlistTitle) : '';
     for (const e of entries) {
       if (!e || !e.url) continue;
+      const id = uid();
       const item = {
-        id: uid(),
+        id,
         url: e.url,
         title: e.title || e.url,
         thumbnail: e.thumbnail || null,
@@ -243,6 +245,7 @@ class DownloadManager extends EventEmitter {
         private: !!opts.private,
         playlistTitle: opts.playlistTitle || null,
         outDir: sub ? path.join(baseDir, sub) : baseDir,
+        workDir: path.join(baseDir, WORK_PREFIX + id),
         status: 'queued',
         progress: 0,
         phase: 0,
@@ -312,7 +315,7 @@ class DownloadManager extends EventEmitter {
       killTree(this.procs.get(id));
     } else if (['queued', 'paused', 'error'].includes(it.status)) {
       it.status = 'canceled';
-      this._cleanupPartials(it);
+      this._cleanup(it);
       this._emit(it, true);
       this._persist();
     }
@@ -324,8 +327,9 @@ class DownloadManager extends EventEmitter {
     if (this.procs.has(id)) {
       it._stopReason = 'remove';
       killTree(this.procs.get(id));
+    } else {
+      this._cleanup(it);
     }
-    if (it.status !== 'done') setTimeout(() => this._cleanupPartials(it), this.procs.has(id) ? 1500 : 0);
     if (deleteFile && it.filePath) {
       try {
         fs.unlinkSync(it.filePath);
@@ -368,13 +372,13 @@ class DownloadManager extends EventEmitter {
       if (child) {
         it._stopReason = 'remove';
         killTree(child);
+      } else {
+        this._cleanup(it);
       }
     }
     this.items = this.items.filter((it) => !ids.has(it.id));
     this.emit('removedMany', [...ids]);
     this._persist();
-    // Süreçler kapanıp dosya kilitleri kalktıktan sonra yarım dosyaları sil.
-    setTimeout(() => this._cleanupPartialsMany(targets), 1500);
     return ids.size;
   }
 
@@ -429,9 +433,8 @@ class DownloadManager extends EventEmitter {
       '--progress-template', PROGRESS_TPL,
       '--progress-template', PP_TPL,
       '--print', 'before_dl:DLMETA|%(.{id,title,thumbnail,duration,extractor_key})j',
-      '--print', 'before_dl:DLNAME|%(filename)s',
       '--print', 'after_move:DLFILE|%(filepath)s',
-      '-P', it.outDir,
+      '-P', it.workDir,
       '-o', '%(title).150B.%(ext)s',
       '-N', String(Math.max(1, Math.min(16, Number(s.fragments) || 4))),
       '--retries', '10',
@@ -495,7 +498,7 @@ class DownloadManager extends EventEmitter {
 
   _start(it) {
     try {
-      ensureDir(it.outDir);
+      ensureDir(it.workDir);
     } catch (err) {
       it.status = 'error';
       it.error = `Klasör oluşturulamadı: ${err.message}`;
@@ -508,6 +511,7 @@ class DownloadManager extends EventEmitter {
     it.eta = null;
     it.error = null;
     it.ppName = null;
+    it.filePath = null;
     it._stopReason = null;
 
     const child = spawn(bins.ytdlpPath(), this._buildArgs(it), {
@@ -522,6 +526,7 @@ class DownloadManager extends EventEmitter {
     const warnings = [];
     let sawFinished = false;
     let closed = false;
+    let outFile = null;
 
     const onLine = (line) => {
       if (line.startsWith('DLP|')) {
@@ -567,10 +572,8 @@ class DownloadManager extends EventEmitter {
         } catch {
           /* yoksay */
         }
-      } else if (line.startsWith('DLNAME|')) {
-        it.expectedPath = line.slice(7).trim();
       } else if (line.startsWith('DLFILE|')) {
-        it.filePath = line.slice(7).trim();
+        outFile = line.slice(7).trim();
       } else if (/^ERROR:/i.test(line)) {
         errors.push(line.replace(/^ERROR:\s*/i, '').trim());
       } else if (/^WARNING:/i.test(line)) {
@@ -589,16 +592,26 @@ class DownloadManager extends EventEmitter {
       it.speed = null;
       it.eta = null;
       if (reason === 'remove') {
+        this._cleanup(it);
         this._pump();
         return;
+      }
+      let failure = spawnErr && spawnErr.message;
+      if (!reason && outFile && fs.existsSync(outFile)) {
+        try {
+          it.filePath = this._deliver(it, outFile);
+        } catch (err) {
+          // İnen dosya geçici klasörde kalır; "Tekrar dene" yeniden indirmeden taşır.
+          failure = `Dosya hedef klasöre taşınamadı: ${err.message}`;
+        }
       }
       if (reason === 'pause') {
         it.status = 'paused';
       } else if (reason === 'cancel') {
         it.status = 'canceled';
         it.progress = 0;
-        setTimeout(() => this._cleanupPartials(it), 600);
-      } else if (it.filePath && fs.existsSync(it.filePath)) {
+        this._cleanup(it);
+      } else if (it.filePath) {
         it.status = 'done';
         it.progress = 100;
         it.finishedAt = Date.now();
@@ -611,9 +624,7 @@ class DownloadManager extends EventEmitter {
         this.emit('finished', this._public(it));
       } else {
         it.status = 'error';
-        it.error = spawnErr
-          ? spawnErr.message
-          : errors[errors.length - 1] || warnings[warnings.length - 1] || `yt-dlp çıkış kodu ${code}`;
+        it.error = failure || errors[errors.length - 1] || warnings[warnings.length - 1] || `yt-dlp çıkış kodu ${code}`;
       }
       this._emit(it, true);
       this._persist();
@@ -627,57 +638,56 @@ class DownloadManager extends EventEmitter {
     child.on('close', (code) => finish(code));
   }
 
-  _cleanupPartials(it) {
-    this._cleanupPartialsMany([it]);
+  // Biten dosyayı geçici klasöründen hedefe taşır ve yeni yolunu döndürür. Aynı adlı bir dosya
+  // varsa üzerine yazmaz, "ad (1).mp4" olur; altyazı gibi yan dosyalar da videonun adını alır.
+  _deliver(it, file) {
+    ensureDir(it.outDir);
+    const ext = path.extname(file);
+    const stem = path.basename(file, ext);
+    const dest = uniquePath(path.join(it.outDir, stem + ext));
+    moveFile(file, dest);
+    try {
+      const newStem = path.basename(dest, ext);
+      for (const f of fs.readdirSync(it.workDir)) {
+        if (!f.startsWith(`${stem}.`) || PARTIAL_RE.test(f.slice(stem.length))) continue;
+        moveFile(path.join(it.workDir, f), uniquePath(path.join(it.outDir, newStem + f.slice(stem.length))));
+      }
+      this._cleanup(it);
+    } catch {
+      /* video yerinde; yan dosya geçici klasörde kaldı */
+    }
+    return dest;
   }
 
-  // Tamamlanmamış indirmelerin geçici dosyalarını (.part, .ytdl, ara video/ses parçaları,
-  // gömülmeyi bekleyen kapak/altyazı) siler. Her klasör yalnızca bir kez okunur.
-  _cleanupPartialsMany(items) {
-    const byDir = new Map();
-    for (const it of items) {
-      if (!it || !it.expectedPath) continue;
-      const dir = path.dirname(it.expectedPath);
-      const stem = path.basename(it.expectedPath, path.extname(it.expectedPath));
-      if (!byDir.has(dir)) byDir.set(dir, { stems: new Set(), playlist: false });
-      const entry = byDir.get(dir);
-      entry.stems.add(stem);
-      if (it.playlistTitle) entry.playlist = true;
+  // İndirmenin geçici klasörünü siler. Hedef klasördeki dosyalara hiç dokunmaz.
+  _cleanup(it) {
+    try {
+      fs.rmSync(it.workDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {
+      /* kilitli olabilir */
     }
-    for (const [dir, { stems, playlist }] of byDir) {
-      let files;
-      try {
-        files = fs.readdirSync(dir);
-      } catch {
-        continue;
+  }
+
+  // 1.1.0 ve öncesi yarım dosyaları doğrudan hedef klasörde tutuyordu. Kaldığı yerden
+  // sürebilmesi için onları indirmenin geçici klasörüne taşır.
+  _adoptLegacy(it) {
+    it.workDir = path.join(it.outDir, WORK_PREFIX + it.id);
+    if (!it.expectedPath || !['paused', 'error'].includes(it.status)) return;
+    const dir = path.dirname(it.expectedPath);
+    const stem = path.basename(it.expectedPath, path.extname(it.expectedPath));
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.startsWith(stem) || !PARTIAL_RE.test(f.slice(stem.length))) continue;
+        ensureDir(it.workDir);
+        moveFile(path.join(dir, f), path.join(it.workDir, f));
       }
-      for (const f of files) {
-        for (const stem of stems) {
-          // Kalan kısım "." ile başlamalı: "Şarkı 120" temizlenirken "Şarkı 1200.part" silinmesin.
-          if (f.startsWith(stem) && PARTIAL_RE.test(f.slice(stem.length))) {
-            try {
-              fs.unlinkSync(path.join(dir, f));
-            } catch {
-              /* kilitli olabilir */
-            }
-            break;
-          }
-        }
-      }
-      // Boş kalan playlist klasörünü de kaldır.
-      if (playlist) {
-        try {
-          if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
-        } catch {
-          /* yoksay */
-        }
-      }
+    } catch {
+      /* klasör yok ya da kilitli: baştan iner */
     }
   }
 }
 
-// Dosya adından indirme kökü (ör. "Başlık") çıkarıldıktan sonra kalan kısım için.
-// .webm.part, .webm.part-Frag3, .webm.ytdl, .f251.webm(.part), .temp.mp4, .webp/.jpg (kapak), .tr.vtt (altyazı)
-const PARTIAL_RE = /^(\.[\w-]+)*\.(part(-Frag\d+)?|ytdl)$|^\.f[\w-]+\.\w+$|^\.temp\.\w+$|^\.(webp|jpe?g|png)$|^\.[\w-]+\.(vtt|srt|ass|ttml|srv\d)$/i;
+// yt-dlp'nin yarım dosyalarının başlıktan sonraki kısmı: .mp4.part, .f251.webm.part-Frag3, .webm.ytdl, .f137.mp4
+const PARTIAL_RE = /^(\.[\w-]+)*\.(part(-Frag\d+)?|ytdl)$|^\.f\d{2,}(-\w+)?\.\w+$/i;
 
 module.exports = { DownloadManager, VIDEO_FORMATS, AUDIO_FORMATS };

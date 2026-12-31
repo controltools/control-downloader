@@ -50,6 +50,14 @@ Ayrı bir test profiliyle açmak için:
 $env:CD_USER_DATA = "$PWD\test-data"; npm start
 ```
 
+### Testler
+
+```powershell
+npm test
+```
+
+Node.js 22 gerekir. İndirme testleri gerçek yt-dlp'yi yerel bir sunucuyla dener; kurulu programınkini ya da PATH'tekini bulur, başka yerdeyse `YTDLP_PATH` ile gösterilir. Bulamazsa bu testler atlanır.
+
 ## Kurulum dosyası oluşturma
 
 ```powershell
@@ -71,7 +79,10 @@ src/main/binaries.js    yt-dlp indirme/güncelleme, ffmpeg yolları
 src/main/updater.js     uygulamanın kendini güncellemesi
 src/main/store.js       ayarlar ve geçmiş (JSON)
 src/renderer/           arayüz (HTML/CSS/JS, TR + EN)
+test/                   indirme ve dönüştürme testleri
 ```
+
+İndirmeler bitene kadar hedef klasördeki `.cd-…` adlı geçici klasörlerde durur. Aynı adlı bir dosya varsa üzerine yazılmaz, yenisi `ad (1).mp4` olur.
 
 Veriler `%APPDATA%\Control Downloader` altında tutulur (ayarlar, geçmiş, `bin/`, `vault/`).
 
