@@ -10,6 +10,7 @@
   "repository": "github:controltools/control-downloader",
   "scripts": {
     "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
     "icon": "electron scripts/make-icon.js",
     "dist": "electron-builder --win --publish never",
     "release": "node scripts/release.js",

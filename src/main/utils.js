@@ -4,6 +4,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
+// Her indirme, bitene kadar hedef klasörün içindeki kendi geçici klasöründe durur: ".cd-<id>"
+const WORK_PREFIX = '.cd-';
+
 function uid() {
   return crypto.randomBytes(8).toString('hex');
 }
@@ -109,4 +112,4 @@ function fmtTime(sec) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-module.exports = { uid, killTree, uniquePath, ensureDir, moveFile, safeName, lineReader, num, parseTime, fmtTime };
+module.exports = { WORK_PREFIX, uid, killTree, uniquePath, ensureDir, moveFile, safeName, lineReader, num, parseTime, fmtTime };

@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { app, shell } = require('electron');
-const { uniquePath, moveFile, ensureDir } = require('./utils');
+const { WORK_PREFIX, uniquePath, moveFile, ensureDir } = require('./utils');
 
 class Vault {
   constructor(settings) {
@@ -100,8 +100,9 @@ class Vault {
     const walk = (dir) => {
       for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, ent.name);
-        if (ent.isDirectory()) walk(full);
-        else if (!/\.(part|ytdl|download)$|\.part-Frag/i.test(ent.name)) {
+        if (ent.isDirectory()) {
+          if (!ent.name.startsWith(WORK_PREFIX)) walk(full);
+        } else if (!/\.(part|ytdl|download)$|\.part-Frag/i.test(ent.name)) {
           const st = fs.statSync(full);
           out.push({ rel: path.relative(base, full), name: ent.name, size: st.size, mtime: st.mtimeMs });
         }

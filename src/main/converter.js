@@ -129,15 +129,23 @@ class ConvertManager extends EventEmitter {
       this.items.unshift(it);
       created.push(it);
       this._emit(it, true);
-      probe(f).then((p) => {
-        it.duration = p.duration;
-        it.hasVideo = p.hasVideo;
-        it.height = p.height;
-        this._emit(it, true);
-      });
+      this._probe(it);
     }
     this._persist();
     return created.map((it) => this._public(it));
+  }
+
+  _probe(it) {
+    if (it._probing) return;
+    it._probing = true;
+    probe(it.input).then((p) => {
+      it._probing = false;
+      it.duration = p.duration;
+      it.hasVideo = p.hasVideo;
+      it.height = p.height;
+      this._emit(it, true);
+      this._pump();
+    });
   }
 
   start(ids, opts) {
@@ -201,7 +209,9 @@ class ConvertManager extends EventEmitter {
     const queued = this.items.filter((it) => it.status === 'queued').reverse();
     for (const it of queued) {
       if (this.procs.size >= max) break;
-      this._run(it);
+      // Dosya bilgisi okunmadan başlatılmaz: _run beklemeden süreci açar, sınır doğru sayılır.
+      if (it.duration === undefined) this._probe(it);
+      else this._run(it);
     }
   }
 
@@ -216,18 +226,12 @@ class ConvertManager extends EventEmitter {
     return uniquePath(target);
   }
 
-  async _run(it) {
+  _run(it) {
     const opts = it.opts || {};
     const preset = PRESETS[opts.preset] || PRESETS.mp4;
     it.status = 'converting';
     it.progress = 0;
     this._emit(it, true);
-
-    if (it.duration === undefined) {
-      const p = await probe(it.input);
-      it.duration = p.duration;
-      it.hasVideo = p.hasVideo;
-    }
 
     let output;
     try {
@@ -255,7 +259,11 @@ class ConvertManager extends EventEmitter {
     }
 
     const height = Number(opts.height) || preset.maxHeight || 0;
-    const scale = height ? `scale=-2:'min(${height},ih)'` : null;
+    // H.264/HEVC (yuv420p) tek sayılı genişlik ve yüksekliği kabul etmez: bir piksel kırpılır.
+    const h26x = !!preset.args && preset.args.some((a) => a === 'libx264' || a === 'libx265');
+    const resize = height
+      ? `scale=-2:'trunc(min(${height},ih)/2)*2'`
+      : h26x ? 'crop=trunc(iw/2)*2:trunc(ih/2)*2' : null;
 
     if (preset.audio) {
       args.push('-vn', '-map', '0:a:0?', ...preset.codec);
@@ -270,7 +278,7 @@ class ConvertManager extends EventEmitter {
       );
     } else {
       args.push('-map', '0:v:0?', '-map', '0:a:0?', ...preset.args);
-      if (scale) args.push('-vf', scale);
+      if (resize) args.push('-vf', resize);
     }
     args.push('-progress', 'pipe:1', '-nostats', output);
 
